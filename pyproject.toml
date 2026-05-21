@@ -1,0 +1,37 @@
+# Python (PyPI) dependencies for the perception_pipeline ROS 2 package.
+#
+# Scope: this file manages ONLY the application / ML layer that lives on PyPI.
+# The ROS 2 framework itself (rclpy, cv_bridge, sensor_msgs, geometry_msgs,
+# vision_msgs, ...) is NOT distributed on PyPI -- those are declared in
+# package.xml and installed via apt/rosdep, then put on the path by
+# `source /opt/ros/humble/setup.bash`. uv does not (and cannot) manage them.
+#
+# `package = false` + no [build-system] tells uv to install these dependencies
+# but NOT to build/install this package itself -- colcon/ament still owns the
+# ROS build. See the README "Python dependencies (uv)" section for the workflow.
+
+[project]
+name = "perception-pipeline"
+version = "0.0.0"
+description = "PyPI/ML dependencies for the perception_pipeline ROS 2 package"
+requires-python = "==3.10.*"  # ROS 2 Humble is built against system Python 3.10
+dependencies = [
+    "numpy<2",            # <2 required for ROS 2 Humble cv_bridge ABI compat
+    "opencv-python<4.9",  # <4.9 required for ROS 2 Humble cv_bridge ABI compat
+    "scipy",
+    "huggingface-hub",
+    "ultralytics",        # pulls in torch / torchvision transitively
+]
+
+[tool.uv]
+package = false  # manage dependencies only; colcon/ament builds the ROS package
+
+# GPU note: ultralytics resolves torch from the default PyPI wheels. To pin a
+# specific CUDA build, add an explicit index and source, e.g.:
+#   [[tool.uv.index]]
+#   name = "pytorch-cu121"
+#   url = "https://download.pytorch.org/whl/cu121"
+#   explicit = true
+#
+#   [tool.uv.sources]
+#   torch = { index = "pytorch-cu121" }

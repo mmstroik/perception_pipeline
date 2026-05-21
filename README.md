@@ -27,19 +27,24 @@ sudo apt update && sudo apt install \
   python3-pip
 ```
 
-### 3. Python dependencies
+### 3. Python dependencies (uv)
+
+The PyPI/ML dependencies are managed with [uv](https://docs.astral.sh/uv/) and
+pinned in `uv.lock`. The ROS 2 framework packages (step 2) are **not** on PyPI —
+they stay on apt/rosdep and are not managed here.
+
+Create the venv on the **system Python 3.10** (the interpreter ROS 2 Humble is
+built against) with system site-packages visible, so the venv inherits the ROS
+packages while uv layers the ML deps on top:
 
 ```bash
-pip3 install \
-  "numpy<2" \
-  "opencv-python<4.9" \
-  scipy \
-  huggingface_hub \
-  ultralytics \
-  --break-system-packages
+cd ~/ros2_ws/src/perception_pipeline
+uv venv --python /usr/bin/python3.10 --system-site-packages
+uv sync --inexact   # --inexact keeps the inherited ROS/system packages
 ```
 
-> `numpy<2` and `opencv-python<4.9` required for ROS 2 Humble cv_bridge compatibility.
+> `numpy<2` and `opencv-python<4.9` (pinned in `pyproject.toml`) are required for
+> ROS 2 Humble cv_bridge compatibility.
 
 ### 4. Build
 
@@ -47,6 +52,9 @@ pip3 install \
 cd ~/ros2_ws && colcon build --packages-select perception_pipeline
 source install/setup.bash
 ```
+
+> `colcon` builds the ROS package; uv only manages the Python deps. The two are
+> independent — no `pip install -e` / build step for the venv.
 
 ## Dataset Setup
 
@@ -59,7 +67,16 @@ python3 scripts/bop_to_rosbag.py  # convert to ROS 2 bag
 
 ## Running
 
+Activate the environment first. Source the venv **last** so its interpreter is
+first on `PATH` (it sees the ML deps directly and the ROS packages via the
+inherited system site-packages):
+
 ```bash
+cd ~/ros2_ws
+source /opt/ros/humble/setup.bash
+source install/setup.bash
+source src/perception_pipeline/.venv/bin/activate
+
 ros2 launch perception_pipeline detect.launch.py
 ```
 
@@ -87,6 +104,9 @@ ros2 launch perception_pipeline detect.launch.py \
 
 ```
 perception_pipeline/
+├── pyproject.toml              # PyPI/ML deps (uv)
+├── uv.lock                     # pinned dependency lockfile
+├── .python-version             # 3.10 (matches ROS 2 Humble)
 ├── config/
 │   ├── detector_params.yaml
 │   └── tless_viz.rviz
